@@ -40,7 +40,7 @@
 .cart-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 8px 14px;
   border-radius: var(--radius-pill, 9999px);
   background: var(--text, #1b1c1a);
@@ -57,11 +57,17 @@
   opacity: 0.92;
 }
 
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
 /* Banner de retiro */
 .pickup-banner {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 10px;
   margin: 0 0 12px;
   padding: 12px 14px;
   border-radius: var(--radius-md, 12px);
@@ -69,6 +75,19 @@
   color: var(--banner-text, #6e3900);
   border: 1px solid var(--border, #e3e2df);
   font-size: 0.875rem;
+}
+
+.banner-icon {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+
+.pickup-banner__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .pickup-banner span {
@@ -185,7 +204,7 @@
 
 .product-image {
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1 / 1;
   background: var(--surface-subtle, #f2f1ee);
   border-bottom: 1px solid var(--border, #e3e2df);
 }
@@ -206,10 +225,9 @@
     radial-gradient(circle at 30% 25%, rgba(217, 119, 6, 0.12), transparent 55%),
     linear-gradient(180deg, var(--surface-subtle, #f2f1ee) 0%, #e7e5df 100%);
   color: var(--muted, #5e5f5c);
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .product-info {
@@ -256,6 +274,7 @@
   color: var(--muted, #5e5f5c);
   line-height: 1.35;
   display: -webkit-box;
+  line-clamp: 2;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;

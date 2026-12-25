@@ -9,15 +9,32 @@
       class="cart-pill"
       routerLink="/checkout"
       *ngIf="cartService.totalItems() > 0"
+      aria-label="Ir a la cesta"
     >
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+        <path d="M3 6h18" />
+        <path d="M16 10a4 4 0 0 1-8 0" />
+      </svg>
       <span>Cesta</span>
       <strong>{{ cartService.totalItems() }}</strong>
     </a>
   </header>
 
   <div class="pickup-banner">
-    <strong>Retiro en local · Pagás al retirar</strong>
-    <span>Reservá online y pasá a buscar tu pedido con el código de retiro.</span>
+    <svg class="banner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M3 9l1-5h16l1 5" />
+      <path d="M5 9v11h14V9" />
+      <path d="M9 20v-6h6v6" />
+    </svg>
+    <div class="pickup-banner__copy">
+      <strong>
+        Retiro {{ settings()?.pickup_window || 'hoy de 17:00 a 20:30' }} · Pagás al retirar
+      </strong>
+      <span>
+        {{ settings()?.address ? settings()?.address + ' · ' : '' }}Reservá online y pasá a buscar tu pedido con el código de retiro.
+      </span>
+    </div>
   </div>
 
   <div class="search-row">
@@ -61,12 +78,14 @@
       <article class="product-card" *ngFor="let product of filteredProducts()">
         <div class="product-image">
           <img
-            *ngIf="product.image_url; else placeholder"
+            *ngIf="product.image_url && !isImageBroken(product.id); else placeholder"
             [src]="product.image_url"
             [alt]="product.name"
+            loading="lazy"
+            (error)="onImageError(product.id)"
           />
           <ng-template #placeholder>
-            <div class="image-placeholder">Sin foto</div>
+            <div class="image-placeholder">{{ getInitials(product.name) }}</div>
           </ng-template>
         </div>
 
@@ -84,7 +103,11 @@
           </span>
 
           <h3>{{ product.name }}</h3>
-          <p *ngIf="product.description">{{ product.description }}</p>
+          <p class="product-meta" *ngIf="product.unit_label || product.description">
+            <ng-container *ngIf="product.unit_label">{{ product.unit_label }}</ng-container>
+            <ng-container *ngIf="product.unit_label && product.description"> · </ng-container>
+            <ng-container *ngIf="product.description">{{ product.description }}</ng-container>
+          </p>
 
           <div class="product-footer">
             <strong>${{ product.price | number:'1.0-0' }}</strong>
