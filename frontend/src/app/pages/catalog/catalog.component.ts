@@ -19,6 +19,7 @@ export class CatalogComponent implements OnInit {
   searchQuery = signal('');
   loading = signal(true);
   errorMsg = signal<string | null>(null);
+  brokenImages = signal<Set<string>>(new Set());
 
   filteredProducts = computed(() => {
     const query = this.searchQuery().trim().toLowerCase();
@@ -80,6 +81,27 @@ export class CatalogComponent implements OnInit {
   onSearchInput(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     this.searchQuery.set(value);
+  }
+
+  onImageError(productId: string): void {
+    this.brokenImages.update(prev => {
+      const next = new Set(prev);
+      next.add(productId);
+      return next;
+    });
+  }
+
+  isImageBroken(productId: string): boolean {
+    return this.brokenImages().has(productId);
+  }
+
+  getInitials(name: string): string {
+    return name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map(part => part[0]?.toUpperCase() ?? '')
+      .join('');
   }
 
   getQuantityInCart(productId: string): number {

@@ -103,10 +103,8 @@
           </span>
 
           <h3>{{ product.name }}</h3>
-          <p class="product-meta" *ngIf="product.unit_label || product.description">
-            <ng-container *ngIf="product.unit_label">{{ product.unit_label }}</ng-container>
-            <ng-container *ngIf="product.unit_label && product.description"> · </ng-container>
-            <ng-container *ngIf="product.description">{{ product.description }}</ng-container>
+          <p class="product-meta" *ngIf="product.description">
+            {{ product.description }}
           </p>
 
           <div class="product-footer">
