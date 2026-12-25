@@ -1,0 +1,54 @@
+<section class="catalog-container">
+  <header class="catalog-header">
+    <h1>{{ settings?.store_name || 'Catálogo' }}</h1>
+    <p *ngIf="settings?.address">{{ settings?.address }}</p>
+  </header>
+
+  <nav class="categories-tabs" *ngIf="categories.length > 0">
+    <button
+      type="button"
+      [class.active]="selectedCategoryId === null"
+      (click)="filterByCategory(null)"
+    >
+      Todos
+    </button>
+    <button
+      type="button"
+      *ngFor="let cat of categories"
+      [class.active]="selectedCategoryId === cat.id"
+      (click)="filterByCategory(cat.id)"
+    >
+      {{ cat.name }}
+    </button>
+  </nav>
+
+  <p *ngIf="loading">Cargando productos...</p>
+  <p *ngIf="errorMsg" class="error">{{ errorMsg }}</p>
+
+  <div class="products-grid" *ngIf="!loading && !errorMsg">
+    <article class="product-card" *ngFor="let product of products">
+      <div class="product-image">
+        <img
+          *ngIf="product.image_url; else placeholder"
+          [src]="product.image_url"
+          [alt]="product.name"
+        />
+        <ng-template #placeholder>
+          <div class="image-placeholder">Sin foto</div>
+        </ng-template>
+      </div>
+
+      <div class="product-info">
+        <h3>{{ product.name }}</h3>
+        <p *ngIf="product.description">{{ product.description }}</p>
+        <div class="product-footer">
+          <strong>${{ product.price | number:'1.0-0' }}</strong>
+          <span class="stock">{{ product.stock }} disp.</span>
+        </div>
+        <button type="button" [disabled]="product.stock === 0">
+          {{ product.stock > 0 ? 'Agregar' : 'Sin stock' }}
+        </button>
+      </div>
+    </article>
+  </div>
+</section>
