@@ -10,6 +10,17 @@
     <p class="hint" *ngIf="settings?.address">
       Presentá este código en {{ settings?.address }} (vigencia 24 hs).
     </p>
+
+    <a
+      *ngIf="getWhatsAppUrl(settings?.whatsapp, ticket.ticket_code) as waUrl"
+      [href]="waUrl"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="whatsapp-link"
+    >
+      Enviar ticket por WhatsApp
+    </a>
+
     <button type="button" (click)="ticket = null">Hacer otra reserva</button>
   </div>
 

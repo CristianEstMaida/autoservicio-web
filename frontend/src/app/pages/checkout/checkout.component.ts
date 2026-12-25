@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { CartService } from '../../services/cart.service';
 import { CatalogService, StoreSettings } from '../../services/catalog.service';
 import { CreateOrderResponse, OrdersService } from '../../services/orders.service';
@@ -10,7 +11,7 @@ type PaymentMethod = 'en_local' | 'transferencia' | 'mercadopago';
 @Component({
   selector: 'app-checkout',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './checkout.component.html'
 })
 export class CheckoutComponent implements OnInit {
@@ -44,6 +45,17 @@ export class CheckoutComponent implements OnInit {
 
   remove(productId: string): void {
     this.cartService.removeItem(productId);
+  }
+
+  getWhatsAppUrl(phone: string | null | undefined, ticketCode: string): string | null {
+    if (!phone) return null;
+    const cleanPhone = phone.replace(/\D/g, '');
+    if (!cleanPhone) return null;
+
+    const message = encodeURIComponent(
+      `Hola, acabo de hacer el pedido ${ticketCode} para retiro en local.`
+    );
+    return `https://wa.me/${cleanPhone}?text=${message}`;
   }
 
   async submitOrder(): Promise<void> {

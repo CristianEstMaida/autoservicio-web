@@ -12,4 +12,26 @@ export class SupabaseService {
       environment.supabaseAnonKey
     );
   }
+
+  async signIn(email: string, password: string): Promise<void> {
+    const { error } = await this.client.auth.signInWithPassword({
+      email,
+      password
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  async signOut(): Promise<void> {
+    const { error } = await this.client.auth.signOut();
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  async hasSession(): Promise<boolean> {
+    const { data } = await this.client.auth.getSession();
+    return !!data.session;
+  }
 }
