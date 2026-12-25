@@ -1,4 +1,4 @@
-<section class="catalog-container">
+<section class="catalog-container" [class.has-sticky-bar]="cartService.totalItems() > 0">
   <header class="catalog-header">
     <div>
       <h1>{{ settings()?.store_name || 'Catálogo' }}</h1>
@@ -6,15 +6,29 @@
     </div>
 
     <a
-      class="cart-summary"
+      class="cart-pill"
       routerLink="/checkout"
       *ngIf="cartService.totalItems() > 0"
     >
-      <span>{{ cartService.totalItems() }} ítems</span>
-      <strong>${{ cartService.totalPrice() | number:'1.0-0' }}</strong>
-      <span>Ver pedido →</span>
+      <span>Cesta</span>
+      <strong>{{ cartService.totalItems() }}</strong>
     </a>
   </header>
+
+  <div class="pickup-banner">
+    <strong>Retiro en local · Pagás al retirar</strong>
+    <span>Reservá online y pasá a buscar tu pedido con el código de retiro.</span>
+  </div>
+
+  <div class="search-row">
+    <input
+      type="search"
+      class="search-input"
+      placeholder="Buscar productos..."
+      [value]="searchQuery()"
+      (input)="onSearchInput($event)"
+    />
+  </div>
 
   <nav class="categories-tabs" *ngIf="categories().length > 0">
     <button
@@ -34,37 +48,84 @@
     </button>
   </nav>
 
+  <div class="catalog-meta" *ngIf="!loading() && !errorMsg()">
+    <span>Disponibles</span>
+    <span>{{ filteredProducts().length }} productos</span>
+  </div>
+
   <p *ngIf="loading()">Cargando productos...</p>
   <p *ngIf="errorMsg()" class="error">{{ errorMsg() }}</p>
 
-  <div class="products-grid" *ngIf="!loading() && !errorMsg()">
-    <article class="product-card" *ngFor="let product of products()">
-      <div class="product-image">
-        <img
-          *ngIf="product.image_url; else placeholder"
-          [src]="product.image_url"
-          [alt]="product.name"
-        />
-        <ng-template #placeholder>
-          <div class="image-placeholder">Sin foto</div>
-        </ng-template>
-      </div>
-
-      <div class="product-info">
-        <h3>{{ product.name }}</h3>
-        <p *ngIf="product.description">{{ product.description }}</p>
-        <div class="product-footer">
-          <strong>${{ product.price | number:'1.0-0' }}</strong>
-          <span class="stock">{{ product.stock }} disp.</span>
+  <ng-container *ngIf="!loading() && !errorMsg()">
+    <div class="products-grid" *ngIf="filteredProducts().length > 0; else emptyCatalog">
+      <article class="product-card" *ngFor="let product of filteredProducts()">
+        <div class="product-image">
+          <img
+            *ngIf="product.image_url; else placeholder"
+            [src]="product.image_url"
+            [alt]="product.name"
+          />
+          <ng-template #placeholder>
+            <div class="image-placeholder">Sin foto</div>
+          </ng-template>
         </div>
-        <button
-          type="button"
-          [disabled]="product.stock === 0"
-          (click)="addToCart(product)"
-        >
-          {{ product.stock > 0 ? 'Agregar' : 'Sin stock' }}
-        </button>
-      </div>
-    </article>
+
+        <div class="product-info">
+          <span
+            class="badge"
+            [class.badge--low]="product.stock > 0 && product.stock <= 3"
+            [class.badge--out]="product.stock === 0"
+          >
+            {{
+              product.stock === 0
+                ? 'Sin stock'
+                : (product.stock <= 3 ? 'Quedan ' + product.stock : 'Disponible')
+            }}
+          </span>
+
+          <h3>{{ product.name }}</h3>
+          <p *ngIf="product.description">{{ product.description }}</p>
+
+          <div class="product-footer">
+            <strong>${{ product.price | number:'1.0-0' }}</strong>
+
+            <ng-container *ngIf="product.stock > 0; else outBtn">
+              <div class="stepper" *ngIf="getQuantityInCart(product.id) > 0; else addBtn">
+                <button type="button" (click)="decrementFromCart(product)">−</button>
+                <span>{{ getQuantityInCart(product.id) }}</span>
+                <button
+                  type="button"
+                  [disabled]="getQuantityInCart(product.id) >= product.stock"
+                  (click)="addToCart(product)"
+                >+</button>
+              </div>
+              <ng-template #addBtn>
+                <button type="button" class="add-btn" (click)="addToCart(product)">+</button>
+              </ng-template>
+            </ng-container>
+            <ng-template #outBtn>
+              <button type="button" class="add-btn" disabled>Agotado</button>
+            </ng-template>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <ng-template #emptyCatalog>
+      <p class="empty-state">No hay productos que coincidan con el filtro.</p>
+    </ng-template>
+  </ng-container>
+
+  <div class="sticky-spacer" *ngIf="cartService.totalItems() > 0"></div>
+
+  <div class="sticky-checkout-bar" *ngIf="cartService.totalItems() > 0">
+    <div class="sticky-summary">
+      <span>
+        {{ cartService.totalItems() }}
+        {{ cartService.totalItems() === 1 ? 'artículo' : 'artículos' }}
+      </span>
+      <strong>${{ cartService.totalPrice() | number:'1.0-0' }}</strong>
+    </div>
+    <a class="sticky-cta" routerLink="/checkout">Continuar reserva</a>
   </div>
 </section>

@@ -1,22 +1,36 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { CatalogService, Category, Product, StoreSettings } from '../../services/catalog.service';
 import { CartService } from '../../services/cart.service';
-import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-catalog',
   standalone: true,
   imports: [CommonModule, RouterLink],
-  templateUrl: './catalog.component.html'
+  templateUrl: './catalog.component.html',
+  styleUrl: './catalog.component.css'
 })
 export class CatalogComponent implements OnInit {
   settings = signal<StoreSettings | null>(null);
   categories = signal<Category[]>([]);
   products = signal<Product[]>([]);
   selectedCategoryId = signal<string | null>(null);
+  searchQuery = signal('');
   loading = signal(true);
   errorMsg = signal<string | null>(null);
+
+  filteredProducts = computed(() => {
+    const query = this.searchQuery().trim().toLowerCase();
+    const list = this.products();
+    if (!query) return list;
+
+    return list.filter(
+      product =>
+        product.name.toLowerCase().includes(query) ||
+        (product.description ?? '').toLowerCase().includes(query)
+    );
+  });
 
   constructor(
     private catalogService: CatalogService,
@@ -63,7 +77,28 @@ export class CatalogComponent implements OnInit {
     }
   }
 
+  onSearchInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.searchQuery.set(value);
+  }
+
+  getQuantityInCart(productId: string): number {
+    return this.cartService.items().find(item => item.product.id === productId)?.quantity ?? 0;
+  }
+
   addToCart(product: Product): void {
+    if (product.stock <= 0) return;
+    const current = this.getQuantityInCart(product.id);
+    if (current >= product.stock) return;
     this.cartService.addItem(product);
+  }
+
+  decrementFromCart(product: Product): void {
+    const current = this.getQuantityInCart(product.id);
+    if (current <= 1) {
+      this.cartService.removeItem(product.id);
+    } else {
+      this.cartService.updateQuantity(product.id, current - 1);
+    }
   }
 }

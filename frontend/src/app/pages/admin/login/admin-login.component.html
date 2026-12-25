@@ -1,0 +1,40 @@
+<section class="auth-shell">
+  <div class="auth-card">
+    <a routerLink="/" class="back-link">← Volver al catálogo</a>
+    <span class="auth-badge">Panel del local</span>
+    <h1>Iniciar sesión</h1>
+    <p class="auth-subtitle">Gestioná reservas, códigos de retiro y disponibilidad.</p>
+
+    <form (ngSubmit)="onSubmit()" class="auth-form">
+      <label>
+        Email
+        <input
+          type="email"
+          name="email"
+          [(ngModel)]="email"
+          required
+          autocomplete="email"
+          placeholder="admin@local.com"
+        />
+      </label>
+
+      <label>
+        Contraseña
+        <input
+          type="password"
+          name="password"
+          [(ngModel)]="password"
+          required
+          autocomplete="current-password"
+          placeholder="••••••••"
+        />
+      </label>
+
+      <p class="error" *ngIf="errorMsg()">{{ errorMsg() }}</p>
+
+      <button type="submit" [disabled]="loading()">
+        {{ loading() ? 'Ingresando...' : 'Entrar al panel' }}
+      </button>
+    </form>
+  </div>
+</section>

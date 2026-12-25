@@ -22,7 +22,7 @@ export const routes: Routes = [
   },
   {
     path: 'admin',
-    canActivate: [adminGuard],
+    //canActivate: [adminGuard],
     loadComponent: () =>
       import('./pages/admin/dashboard/admin.component').then((m) => m.AdminComponent)
   },

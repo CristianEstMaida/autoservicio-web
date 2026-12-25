@@ -1,0 +1,469 @@
+.catalog-container {
+  max-width: var(--container-max, 1120px);
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+}
+
+.catalog-container.has-sticky-bar {
+  padding-bottom: 148px;
+}
+
+/* Header sticky con pill de cesta */
+.catalog-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: color-mix(in srgb, var(--bg, #f6f5f2) 88%, var(--surface, #ffffff));
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border, #e3e2df);
+}
+
+.catalog-header h1 {
+  margin: 0;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+
+.catalog-header p {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted, #5e5f5c);
+}
+
+.cart-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill, 9999px);
+  background: var(--text, #1b1c1a);
+  color: var(--surface, #ffffff);
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-decoration: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 120ms ease-out;
+}
+
+.cart-pill:hover {
+  opacity: 0.92;
+}
+
+/* Banner de retiro */
+.pickup-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface-banner, #ffede3);
+  color: var(--banner-text, #6e3900);
+  border: 1px solid var(--border, #e3e2df);
+  font-size: 0.875rem;
+}
+
+.pickup-banner span {
+  font-size: 0.8rem;
+  opacity: 0.9;
+}
+
+/* Buscador */
+.search-row {
+  margin-bottom: 12px;
+}
+
+.search-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 14px;
+  border-radius: var(--radius-md, 12px);
+  border: 1px solid var(--border-strong, #c7c6c4);
+  background: var(--surface, #ffffff);
+  color: var(--text, #1b1c1a);
+  font-size: 0.92rem;
+  outline: none;
+}
+
+.search-input:focus {
+  border-color: var(--accent, #d97706);
+}
+
+/* Categorías */
+.categories-tabs {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 24px 6px 0;
+  margin-bottom: 12px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+}
+
+.categories-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.categories-tabs button {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill, 9999px);
+  border: 1px solid var(--border-strong, #c7c6c4);
+  background: var(--surface, #ffffff);
+  color: var(--muted, #5e5f5c);
+  font-weight: 700;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.categories-tabs button.active {
+  background: var(--text, #1b1c1a);
+  border-color: var(--text, #1b1c1a);
+  color: var(--surface, #ffffff);
+}
+
+/* Meta / conteo */
+.catalog-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  color: var(--muted, #5e5f5c);
+}
+
+.catalog-meta span:first-child {
+  font-weight: 700;
+  color: var(--text, #1b1c1a);
+}
+
+/* Grilla */
+.products-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .products-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .products-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.product-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #e3e2df);
+  border-radius: var(--radius-md, 12px);
+  overflow: hidden;
+  transition: transform 140ms ease-out, border-color 140ms ease-out;
+}
+
+.product-card:hover {
+  border-color: var(--border-strong, #c7c6c4);
+  transform: translateY(-1px);
+}
+
+.product-image {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--surface-subtle, #f2f1ee);
+  border-bottom: 1px solid var(--border, #e3e2df);
+}
+
+.product-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.image-placeholder {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(217, 119, 6, 0.12), transparent 55%),
+    linear-gradient(180deg, var(--surface-subtle, #f2f1ee) 0%, #e7e5df 100%);
+  color: var(--muted, #5e5f5c);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.product-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  flex: 1;
+}
+
+.badge {
+  align-self: flex-start;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill, 9999px);
+  background: var(--ok-bg, #ecfdf5);
+  color: var(--ok-text, #065f46);
+  border: 1px solid rgba(6, 95, 70, 0.14);
+}
+
+.badge--low {
+  background: var(--warn-bg, #ffede3);
+  color: var(--warn-text, #6e3900);
+  border-color: rgba(110, 57, 0, 0.18);
+}
+
+.badge--out {
+  background: var(--surface-subtle, #f2f1ee);
+  color: var(--muted, #5e5f5c);
+  border-color: var(--border, #e3e2df);
+}
+
+.product-info h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.product-info p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted, #5e5f5c);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.product-footer {
+  margin-top: auto;
+  padding-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.product-footer strong {
+  font-size: 0.98rem;
+}
+
+/* Botón + y stepper inline */
+.add-btn {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--border-strong, #c7c6c4);
+  background: var(--surface, #ffffff);
+  color: var(--text, #1b1c1a);
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.add-btn:hover:not(:disabled) {
+  border-color: var(--accent, #d97706);
+  color: var(--accent-hover, #b45309);
+}
+
+.add-btn:disabled {
+  background: var(--surface-subtle, #f2f1ee);
+  border-color: var(--border, #e3e2df);
+  color: var(--muted, #5e5f5c);
+  cursor: not-allowed;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border-strong, #c7c6c4);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface, #ffffff);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepper button {
+  width: 30px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--text, #1b1c1a);
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.stepper button:hover:not(:disabled) {
+  background: var(--surface-subtle, #f2f1ee);
+}
+
+.stepper button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.stepper span {
+  min-width: 22px;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* Spacer y barra sticky inferior */
+.sticky-spacer {
+  height: 96px;
+}
+
+.sticky-checkout-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  z-index: 30;
+  margin-inline: auto;
+  width: calc(100% - 32px);
+  max-width: calc(var(--container-max, 1120px) - 32px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border-strong, #c7c6c4);
+  box-shadow: 0 12px 28px rgba(27, 28, 26, 0.14);
+}
+
+.sticky-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sticky-summary span {
+  font-size: 0.78rem;
+  color: var(--muted, #5e5f5c);
+}
+
+.sticky-summary strong {
+  font-size: 1rem;
+  line-height: 1.1;
+}
+
+.sticky-cta {
+  padding: 10px 16px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--accent, #d97706);
+  color: var(--accent-text, #2f1500);
+  font-weight: 700;
+  font-size: 0.88rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 120ms ease-out;
+}
+
+.sticky-cta:hover {
+  background: var(--accent-hover, #b45309);
+}
+
+/* Dock compacto en celular */
+@media (max-width: 639px) {
+  .catalog-header h1 {
+    font-size: 1.15rem;
+  }
+
+  .cart-pill {
+    padding: 7px 12px;
+    font-size: 0.82rem;
+  }
+
+  .sticky-spacer {
+    height: 112px;
+  }
+
+  .sticky-checkout-bar {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 14px 14px 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+    box-shadow: 0 -8px 24px rgba(27, 28, 26, 0.12);
+  }
+
+  .sticky-summary {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .sticky-summary strong {
+    font-size: 0.98rem;
+  }
+
+  .sticky-cta {
+    padding: 9px 14px;
+    font-size: 0.84rem;
+  }
+}
+
+/* Ocultar en desktop (ya tenés la pill Cesta arriba) */
+@media (min-width: 1024px) {
+  .sticky-checkout-bar,
+  .sticky-spacer {
+    display: none;
+  }
+}
+
+/* Estados */
+.empty-state {
+  text-align: center;
+  padding: 28px 16px;
+  color: var(--muted, #5e5f5c);
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #e3e2df);
+  border-radius: var(--radius-md, 12px);
+}
+
+.error {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--err-bg, #fef2f2);
+  color: var(--err-text, #991b1b);
+}

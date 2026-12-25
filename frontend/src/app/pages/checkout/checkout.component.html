@@ -4,34 +4,56 @@
 
   <!-- Ticket confirmado -->
   <div class="ticket-box" *ngIf="ticket">
-    <h3>Reserva confirmada</h3>
-    <p>Código de retiro: <strong>{{ ticket.ticket_code }}</strong></p>
-    <p>Total: <strong>${{ ticket.total | number:'1.0-0' }}</strong></p>
-    <p class="hint" *ngIf="settings?.address">
-      Presentá este código en {{ settings?.address }} (vigencia 24 hs).
+    <div class="ticket-header">
+      <span class="ticket-badge">Reserva confirmada</span>
+      <h3>Guardá tu comprobante</h3>
+    </div>
+
+    <div class="ticket-code-box">
+      <span class="ticket-label">Código de retiro</span>
+      <strong class="ticket-code">{{ ticket.ticket_code }}</strong>
+    </div>
+
+    <div class="ticket-meta">
+      <div>
+        <span>Total a pagar</span>
+        <strong>${{ ticket.total | number:'1.0-0' }}</strong>
+      </div>
+      <div *ngIf="settings?.address">
+        <span>Retiro en</span>
+        <strong class="ticket-address">{{ settings?.address }}</strong>
+      </div>
+    </div>
+
+    <p class="hint">
+      Presentá este código en el local (vigencia 24 hs).
     </p>
 
-    <a
-      *ngIf="getWhatsAppUrl(settings?.whatsapp, ticket.ticket_code) as waUrl"
-      [href]="waUrl"
-      target="_blank"
-      rel="noopener noreferrer"
-      class="whatsapp-link"
-    >
-      Enviar ticket por WhatsApp
-    </a>
+    <div class="ticket-actions">
+      <a
+        *ngIf="getWhatsAppUrl(settings?.whatsapp, ticket.ticket_code) as waUrl"
+        [href]="waUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="whatsapp-link"
+      >
+        Enviar ticket por WhatsApp
+      </a>
 
-    <button type="button" (click)="ticket = null">Hacer otra reserva</button>
+      <button type="button" class="btn-secondary" (click)="ticket = null">
+        Hacer otra reserva
+      </button>
+    </div>
   </div>
 
   <!-- Carrito vacío -->
-  <div *ngIf="!ticket && cartService.items().length === 0">
+  <div class="empty-cart" *ngIf="!ticket && cartService.items().length === 0">
     <p>Todavía no agregaste productos al carrito.</p>
-    <a routerLink="/">Explorar productos</a>
+    <a routerLink="/" class="btn-secondary">Explorar productos</a>
   </div>
 
   <!-- Detalle + formulario -->
-  <div *ngIf="!ticket && cartService.items().length > 0">
+  <div class="checkout-grid" *ngIf="!ticket && cartService.items().length > 0">
     <ul class="cart-list">
       <li *ngFor="let item of cartService.items()">
         <div>
@@ -54,49 +76,55 @@
       </li>
     </ul>
 
-    <div class="total-row">
-      <span>Total estimado</span>
-      <strong>${{ cartService.totalPrice() | number:'1.0-0' }}</strong>
-    </div>
+    <aside class="checkout-card">
+      <div class="total-row">
+        <span>Total estimado</span>
+        <strong>${{ cartService.totalPrice() | number:'1.0-0' }}</strong>
+      </div>
 
-    <form (ngSubmit)="submitOrder()" class="checkout-form">
-      <label>
-        Nombre y apellido *
-        <input
-          type="text"
-          name="customerName"
-          [(ngModel)]="customerName"
-          required
-          placeholder="Ej: Sofía Gómez"
-        />
-      </label>
+      <p class="pickup-note">
+        Retirás en el local y pagás al retirar.
+      </p>
 
-      <label>
-        Teléfono / WhatsApp
-        <input
-          type="tel"
-          name="customerPhone"
-          [(ngModel)]="customerPhone"
-          placeholder="Ej: 11 5555 1234"
-        />
-      </label>
+      <form (ngSubmit)="submitOrder()" class="checkout-form">
+        <label>
+          Nombre y apellido *
+          <input
+            type="text"
+            name="customerName"
+            [(ngModel)]="customerName"
+            required
+            placeholder="Ej: Sofía Gómez"
+          />
+        </label>
 
-      <label>
-        Pago
-        <select name="paymentMethod" [(ngModel)]="paymentMethod">
-          <option value="en_local">Reservar y pagar al retirar</option>
-          <ng-container *ngIf="settings?.module_online_payment">
-            <option value="transferencia">Transferencia</option>
-            <option value="mercadopago">Mercado Pago</option>
-          </ng-container>
-        </select>
-      </label>
+        <label>
+          Teléfono / WhatsApp
+          <input
+            type="tel"
+            name="customerPhone"
+            [(ngModel)]="customerPhone"
+            placeholder="Ej: 11 5555 1234"
+          />
+        </label>
 
-      <p class="error" *ngIf="errorMsg">{{ errorMsg }}</p>
+        <label>
+          Pago
+          <select name="paymentMethod" [(ngModel)]="paymentMethod">
+            <option value="en_local">Reservar y pagar al retirar</option>
+            <ng-container *ngIf="settings?.module_online_payment">
+              <option value="transferencia">Transferencia</option>
+              <option value="mercadopago">Mercado Pago</option>
+            </ng-container>
+          </select>
+        </label>
 
-      <button type="submit" [disabled]="submitting">
-        {{ submitting ? 'Reservando...' : 'Confirmar reserva' }}
-      </button>
-    </form>
+        <p class="error" *ngIf="errorMsg">{{ errorMsg }}</p>
+
+        <button type="submit" [disabled]="submitting">
+          {{ submitting ? 'Reservando...' : 'Confirmar reserva' }}
+        </button>
+      </form>
+    </aside>
   </div>
 </section>

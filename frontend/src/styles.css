@@ -1,1 +1,148 @@
 /* You can add global styles to this file, and also import other style files */
+:root {
+  /* Superficies y bordes */
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --surface-subtle: #f2f1ee;
+  --surface-banner: #ffede3;
+  --border: #e3e2df;
+  --border-strong: #c7c6c4;
+
+  /* Texto */
+  --text: #1b1c1a;
+  --muted: #5e5f5c;
+
+  /* Acento principal y estados */
+  --accent: #d97706;
+  --accent-hover: #b45309;
+  --accent-text: #2f1500;
+  --banner-text: #6e3900;
+
+  --ok-bg: #ecfdf5;
+  --ok-text: #065f46;
+  --warn-bg: #ffede3;
+  --warn-text: #6e3900;
+  --err-bg: #fef2f2;
+  --err-text: #991b1b;
+
+  /* Radios y espaciado */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 9999px;
+  --container-max: 1120px;
+  --sticky-clearance: 96px;
+
+  /* Tipografía */
+  --font-sans: "Lato", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Charis SIL", Georgia, serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, opacity 120ms ease-out;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--surface-subtle);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+
+.badge--ok {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.badge--warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.badge--err {
+  background: var(--err-bg);
+  color: var(--err-text);
+}
+
+.alert-error {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--err-bg);
+  color: var(--err-text);
+  border: 1px solid #fecaca;
+  font-size: 0.875rem;
+}

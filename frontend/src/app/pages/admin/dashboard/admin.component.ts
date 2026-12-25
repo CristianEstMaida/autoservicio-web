@@ -1,5 +1,6 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AdminOrder, OrdersService, OrderStatus } from '../../../services/orders.service';
 import { SupabaseService } from '../../../services/supabase.service';
@@ -9,8 +10,9 @@ type StatusFilter = 'todos' | OrderStatus;
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [CommonModule, RouterLink],
-  templateUrl: './admin.component.html'
+  imports: [CommonModule, FormsModule, RouterLink],
+  templateUrl: './admin.component.html',
+  styleUrl: './admin.component.css'
 })
 export class AdminComponent implements OnInit {
   readonly filters: { value: StatusFilter; label: string }[] = [
@@ -23,9 +25,32 @@ export class AdminComponent implements OnInit {
 
   orders = signal<AdminOrder[]>([]);
   statusFilter = signal<StatusFilter>('todos');
+  searchTerm = signal('');
   loading = signal(true);
   updatingId = signal<string | null>(null);
   errorMsg = signal<string | null>(null);
+
+  filteredOrders = computed(() => {
+    const q = this.searchTerm().trim().toLowerCase();
+    const list = this.orders();
+    if (!q) return list;
+
+    return list.filter((o) =>
+      o.ticket_code?.toLowerCase().includes(q) ||
+      o.customer_name?.toLowerCase().includes(q) ||
+      (o.customer_phone ?? '').toLowerCase().includes(q)
+    );
+  });
+
+  pendingCount = computed(
+    () => this.orders().filter((o) => o.status === 'pendiente').length
+  );
+  readyCount = computed(
+    () => this.orders().filter((o) => o.status === 'listo').length
+  );
+  completedCount = computed(
+    () => this.orders().filter((o) => o.status === 'retirado').length
+  );
 
   constructor(
     private ordersService: OrdersService,

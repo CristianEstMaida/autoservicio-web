@@ -8,26 +8,8 @@ import { SupabaseService } from '../../../services/supabase.service';
   selector: 'app-admin-login',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
-  template: `
-    <section class="admin-login">
-      <h1>Ingreso al panel</h1>
-      <form (ngSubmit)="onSubmit()">
-        <label>
-          Email
-          <input type="email" name="email" [(ngModel)]="email" required />
-        </label>
-        <label>
-          Contraseña
-          <input type="password" name="password" [(ngModel)]="password" required />
-        </label>
-        <p *ngIf="errorMsg()" class="error">{{ errorMsg() }}</p>
-        <button type="submit" [disabled]="loading()">
-          {{ loading() ? 'Ingresando...' : 'Entrar' }}
-        </button>
-      </form>
-      <a routerLink="/">← Volver al catálogo</a>
-    </section>
-  `
+  templateUrl: './admin-login.component.html',
+  styleUrl: './admin-login.component.css'
 })
 export class AdminLoginComponent {
   email = '';
