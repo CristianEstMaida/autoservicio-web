@@ -1,0 +1,9 @@
+# Dependencias y build
+node_modules/
+dist/
+.angular/
+
+# Entornos locales
+.env
+frontend/src/environments/environment.ts
+frontend/src/environments/environment.development.ts
