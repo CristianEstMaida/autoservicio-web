@@ -1,8 +1,8 @@
 <section class="catalog-container">
   <header class="catalog-header">
     <div>
-      <h1>{{ settings?.store_name || 'Catálogo' }}</h1>
-      <p *ngIf="settings?.address">{{ settings?.address }}</p>
+      <h1>{{ settings()?.store_name || 'Catálogo' }}</h1>
+      <p *ngIf="settings()?.address">{{ settings()?.address }}</p>
     </div>
 
     <a
@@ -10,35 +10,35 @@
       routerLink="/checkout"
       *ngIf="cartService.totalItems() > 0"
     >
-    <span>{{ cartService.totalItems() }} ítems</span>
-    <strong>${{ cartService.totalPrice() | number:'1.0-0' }}</strong>
-    <span>Ver pedido →</span>
+      <span>{{ cartService.totalItems() }} ítems</span>
+      <strong>${{ cartService.totalPrice() | number:'1.0-0' }}</strong>
+      <span>Ver pedido →</span>
     </a>
   </header>
 
-  <nav class="categories-tabs" *ngIf="categories.length > 0">
+  <nav class="categories-tabs" *ngIf="categories().length > 0">
     <button
       type="button"
-      [class.active]="selectedCategoryId === null"
+      [class.active]="selectedCategoryId() === null"
       (click)="filterByCategory(null)"
     >
       Todos
     </button>
     <button
       type="button"
-      *ngFor="let cat of categories"
-      [class.active]="selectedCategoryId === cat.id"
+      *ngFor="let cat of categories()"
+      [class.active]="selectedCategoryId() === cat.id"
       (click)="filterByCategory(cat.id)"
     >
       {{ cat.name }}
     </button>
   </nav>
 
-  <p *ngIf="loading">Cargando productos...</p>
-  <p *ngIf="errorMsg" class="error">{{ errorMsg }}</p>
+  <p *ngIf="loading()">Cargando productos...</p>
+  <p *ngIf="errorMsg()" class="error">{{ errorMsg() }}</p>
 
-  <div class="products-grid" *ngIf="!loading && !errorMsg">
-    <article class="product-card" *ngFor="let product of products">
+  <div class="products-grid" *ngIf="!loading() && !errorMsg()">
+    <article class="product-card" *ngFor="let product of products()">
       <div class="product-image">
         <img
           *ngIf="product.image_url; else placeholder"

@@ -6,6 +6,12 @@ export interface CreateOrderItem {
   quantity: number;
 }
 
+export interface CreateOrderResponse {
+  order_id: string;
+  ticket_code: string;
+  total: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class OrdersService {
   constructor(private supabase: SupabaseService) {}
@@ -15,7 +21,7 @@ export class OrdersService {
     customerPhone: string,
     paymentMethod: 'en_local' | 'transferencia' | 'mercadopago',
     items: CreateOrderItem[]
-  ) {
+  ): Promise<CreateOrderResponse> {
     const { data, error } = await this.supabase.client.rpc('create_order', {
       p_customer_name: customerName,
       p_customer_phone: customerPhone,
@@ -27,6 +33,6 @@ export class OrdersService {
       throw new Error(error.message);
     }
 
-    return data as { order_id: string; ticket_code: string; total: number };
+    return data as CreateOrderResponse;
   }
 }
