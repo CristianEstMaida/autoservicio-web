@@ -1,7 +1,19 @@
 <section class="catalog-container">
   <header class="catalog-header">
-    <h1>{{ settings?.store_name || 'Catálogo' }}</h1>
-    <p *ngIf="settings?.address">{{ settings?.address }}</p>
+    <div>
+      <h1>{{ settings?.store_name || 'Catálogo' }}</h1>
+      <p *ngIf="settings?.address">{{ settings?.address }}</p>
+    </div>
+
+    <a
+      class="cart-summary"
+      routerLink="/checkout"
+      *ngIf="cartService.totalItems() > 0"
+    >
+    <span>{{ cartService.totalItems() }} ítems</span>
+    <strong>${{ cartService.totalPrice() | number:'1.0-0' }}</strong>
+    <span>Ver pedido →</span>
+    </a>
   </header>
 
   <nav class="categories-tabs" *ngIf="categories.length > 0">
@@ -45,7 +57,11 @@
           <strong>${{ product.price | number:'1.0-0' }}</strong>
           <span class="stock">{{ product.stock }} disp.</span>
         </div>
-        <button type="button" [disabled]="product.stock === 0">
+        <button
+          type="button"
+          [disabled]="product.stock === 0"
+          (click)="addToCart(product)"
+        >
           {{ product.stock > 0 ? 'Agregar' : 'Sin stock' }}
         </button>
       </div>

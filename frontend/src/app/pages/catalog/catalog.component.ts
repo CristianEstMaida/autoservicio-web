@@ -1,13 +1,16 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { CatalogService, Category, Product, StoreSettings } from '../../services/catalog.service';
+import { CartService } from '../../services/cart.service';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-catalog',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterLink],
   templateUrl: './catalog.component.html'
 })
+
 export class CatalogComponent implements OnInit {
   settings: StoreSettings | null = null;
   categories: Category[] = [];
@@ -16,7 +19,10 @@ export class CatalogComponent implements OnInit {
   loading = true;
   errorMsg: string | null = null;
 
-  constructor(private catalogService: CatalogService) {}
+  constructor(
+    private catalogService: CatalogService,
+    public cartService: CartService
+  ) {}
 
   async ngOnInit(): Promise<void> {
     await this.loadCatalog();
@@ -46,13 +52,18 @@ export class CatalogComponent implements OnInit {
   async filterByCategory(categoryId: string | null): Promise<void> {
     this.selectedCategoryId = categoryId;
     this.loading = true;
+    this.errorMsg = null;
 
     try {
-      this.products = await this.catalogService.getProducts(categoryId ?? undefined);
+        this.products = await this.catalogService.getProducts(categoryId ?? undefined);
     } catch (err: any) {
-      this.errorMsg = err?.message ?? 'Error al filtrar productos';
+        this.errorMsg = err?.message ?? 'Error al filtrar productos';
     } finally {
-      this.loading = false;
+        this.loading = false;
     }
+  }
+
+  addToCart(product: Product): void {
+    this.cartService.addItem(product);
   }
 }
