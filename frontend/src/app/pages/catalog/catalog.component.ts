@@ -1,7 +1,14 @@
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { CatalogService, Category, Product, StoreSettings } from '../../services/catalog.service';
+import {
+  CatalogService,
+  Category,
+  DEFAULT_TENANT_SLUG,
+  Product,
+  StoreSettings,
+  TenantInfo
+} from '../../services/catalog.service';
 import { CartService } from '../../services/cart.service';
 
 @Component({
@@ -12,9 +19,11 @@ import { CartService } from '../../services/cart.service';
   styleUrl: './catalog.component.css'
 })
 export class CatalogComponent implements OnInit {
+  tenant = signal<TenantInfo | null>(null);
   settings = signal<StoreSettings | null>(null);
   categories = signal<Category[]>([]);
   products = signal<Product[]>([]);
+  alternativesByProduct = signal<Record<string, Product[]>>({});
   selectedCategoryId = signal<string | null>(null);
   searchQuery = signal('');
   loading = signal(true);
@@ -29,7 +38,8 @@ export class CatalogComponent implements OnInit {
     return list.filter(
       product =>
         product.name.toLowerCase().includes(query) ||
-        (product.description ?? '').toLowerCase().includes(query)
+        (product.description ?? '').toLowerCase().includes(query) ||
+        (product.sku ?? '').toLowerCase().includes(query)
     );
   });
 
@@ -47,15 +57,23 @@ export class CatalogComponent implements OnInit {
     this.errorMsg.set(null);
 
     try {
+      const tenant = await this.catalogService.getTenantBySlug(DEFAULT_TENANT_SLUG);
+      this.tenant.set(tenant);
+      const tenantId = tenant?.id;
+
       const [settings, categories, products] = await Promise.all([
-        this.catalogService.getStoreSettings(),
-        this.catalogService.getCategories(),
-        this.catalogService.getProducts()
+        this.catalogService.getStoreSettings(tenantId),
+        this.catalogService.getCategories(tenantId),
+        this.catalogService.getProducts({
+          tenantId,
+          includeOutOfStock: true
+        })
       ]);
 
       this.settings.set(settings);
       this.categories.set(categories);
       this.products.set(products);
+      await this.loadAlternativesForProducts(products, tenantId);
     } catch (err: any) {
       this.errorMsg.set(err?.message ?? 'Error al cargar el catálogo');
     } finally {
@@ -69,13 +87,47 @@ export class CatalogComponent implements OnInit {
     this.errorMsg.set(null);
 
     try {
-      const filtered = await this.catalogService.getProducts(categoryId ?? undefined);
+      const tenantId = this.tenant()?.id;
+      const filtered = await this.catalogService.getProducts({
+        tenantId,
+        categoryId: categoryId ?? undefined,
+        includeOutOfStock: true
+      });
       this.products.set(filtered);
+      await this.loadAlternativesForProducts(filtered, tenantId);
     } catch (err: any) {
       this.errorMsg.set(err?.message ?? 'Error al filtrar productos');
     } finally {
       this.loading.set(false);
     }
+  }
+
+  private async loadAlternativesForProducts(
+    products: Product[],
+    tenantId?: string
+  ): Promise<void> {
+    const outOfStockIds = products
+      .filter(p => p.stock <= 0)
+      .map(p => p.id);
+
+    if (outOfStockIds.length === 0) {
+      this.alternativesByProduct.set({});
+      return;
+    }
+
+    const grouped = await this.catalogService.getAvailableAlternatives(
+      outOfStockIds,
+      tenantId
+    );
+    this.alternativesByProduct.set(grouped);
+  }
+
+  getAlternatives(productId: string): Product[] {
+    return this.alternativesByProduct()[productId] ?? [];
+  }
+
+  getLowStockThreshold(product: Product): number {
+    return product.min_stock && product.min_stock > 0 ? product.min_stock : 3;
   }
 
   onSearchInput(event: Event): void {

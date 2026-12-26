@@ -1,8 +1,10 @@
 <section class="catalog-container" [class.has-sticky-bar]="cartService.totalItems() > 0">
   <header class="catalog-header">
     <div>
-      <h1>{{ settings()?.store_name || 'Catálogo' }}</h1>
-      <p *ngIf="settings()?.address">{{ settings()?.address }}</p>
+      <h1>{{ settings()?.store_name || tenant()?.nombre || 'Catálogo' }}</h1>
+      <p *ngIf="settings()?.address || tenant()?.direccion">
+        {{ settings()?.address || tenant()?.direccion }}
+      </p>
     </div>
 
     <a
@@ -29,10 +31,10 @@
     </svg>
     <div class="pickup-banner__copy">
       <strong>
-        Retiro hoy de 17:00 a 20:30 · Pagás al retirar
+        Retiro {{ tenant()?.horario_retiro || 'hoy de 17:00 a 20:30' }} · Pagás al retirar
       </strong>
       <span>
-        {{ settings()?.address ? settings()?.address + ' · ' : '' }}Reservá online y pasá a buscar tu pedido con el código de retiro.
+        {{ (settings()?.address || tenant()?.direccion) ? (settings()?.address || tenant()?.direccion) + ' · ' : '' }}Reservá online y pasá a buscar tu pedido con el código de retiro.
       </span>
     </div>
   </div>
@@ -41,7 +43,7 @@
     <input
       type="search"
       class="search-input"
-      placeholder="Buscar productos..."
+      placeholder="Buscar por nombre, descripción o SKU..."
       [value]="searchQuery()"
       (input)="onSearchInput($event)"
     />
@@ -66,7 +68,7 @@
   </nav>
 
   <div class="catalog-meta" *ngIf="!loading() && !errorMsg()">
-    <span>Disponibles</span>
+    <span>Catálogo</span>
     <span>{{ filteredProducts().length }} productos</span>
   </div>
 
@@ -75,7 +77,11 @@
 
   <ng-container *ngIf="!loading() && !errorMsg()">
     <div class="products-grid" *ngIf="filteredProducts().length > 0; else emptyCatalog">
-      <article class="product-card" *ngFor="let product of filteredProducts()">
+      <article
+        class="product-card"
+        *ngFor="let product of filteredProducts()"
+        [class.product-card--out]="product.stock === 0"
+      >
         <div class="product-image">
           <img
             *ngIf="product.image_url && !isImageBroken(product.id); else placeholder"
@@ -92,13 +98,13 @@
         <div class="product-info">
           <span
             class="badge"
-            [class.badge--low]="product.stock > 0 && product.stock <= 3"
+            [class.badge--low]="product.stock > 0 && product.stock <= getLowStockThreshold(product)"
             [class.badge--out]="product.stock === 0"
           >
             {{
               product.stock === 0
                 ? 'Sin stock'
-                : (product.stock <= 3 ? 'Quedan ' + product.stock : 'Disponible')
+                : (product.stock <= getLowStockThreshold(product) ? 'Quedan ' + product.stock : 'Disponible')
             }}
           </span>
 
@@ -127,6 +133,26 @@
             <ng-template #outBtn>
               <button type="button" class="add-btn" disabled>Agotado</button>
             </ng-template>
+          </div>
+
+          <div class="alternatives-box" *ngIf="product.stock === 0 && getAlternatives(product.id).length > 0">
+            <span class="alternatives-title">Alternativas disponibles</span>
+            <ul class="alternatives-list">
+              <li class="alternative-item" *ngFor="let alt of getAlternatives(product.id)">
+                <div class="alternative-copy">
+                  <strong>{{ alt.name }}</strong>
+                  <small>${{ alt.price | number:'1.0-0' }} · {{ alt.stock }} disp.</small>
+                </div>
+                <button
+                  type="button"
+                  class="alternative-add-btn"
+                  [disabled]="getQuantityInCart(alt.id) >= alt.stock"
+                  (click)="addToCart(alt)"
+                >
+                  {{ getQuantityInCart(alt.id) > 0 ? 'En cesta (' + getQuantityInCart(alt.id) + ')' : 'Agregar' }}
+                </button>
+              </li>
+            </ul>
           </div>
         </div>
       </article>

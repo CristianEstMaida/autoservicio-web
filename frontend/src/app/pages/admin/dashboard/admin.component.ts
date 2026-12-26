@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AdminOrder, OrdersService, OrderStatus } from '../../../services/orders.service';
+import { CatalogService, DEFAULT_TENANT_SLUG } from '../../../services/catalog.service';
 import { SupabaseService } from '../../../services/supabase.service';
 
 type StatusFilter = 'todos' | OrderStatus;
@@ -23,6 +24,7 @@ export class AdminComponent implements OnInit {
     { value: 'cancelado', label: 'Cancelado' }
   ];
 
+  tenantId = signal<string | null>(null);
   orders = signal<AdminOrder[]>([]);
   statusFilter = signal<StatusFilter>('todos');
   searchTerm = signal('');
@@ -54,12 +56,13 @@ export class AdminComponent implements OnInit {
 
   constructor(
     private ordersService: OrdersService,
+    private catalogService: CatalogService,
     private supabase: SupabaseService,
     private router: Router
   ) {}
 
   async ngOnInit(): Promise<void> {
-    await this.loadOrders();
+    await this.resolveTenantAndLoad();
   }
 
   async setFilter(filter: StatusFilter): Promise<void> {
@@ -67,20 +70,53 @@ export class AdminComponent implements OnInit {
     await this.loadOrders();
   }
 
-  async loadOrders(): Promise<void> {
+  private async resolveTenantAndLoad(): Promise<void> {
     this.loading.set(true);
     this.errorMsg.set(null);
 
     try {
+      const tenant = await this.catalogService.getTenantBySlug(DEFAULT_TENANT_SLUG);
+      if (!tenant?.id) {
+        this.tenantId.set(null);
+        this.orders.set([]);
+        this.errorMsg.set(`No se encontró el local "${DEFAULT_TENANT_SLUG}".`);
+        return;
+      }
+
+      this.tenantId.set(tenant.id);
+      await this.loadOrders(false);
+    } catch (err: any) {
+      this.errorMsg.set(err?.message ?? 'Error al resolver el local');
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  async loadOrders(manageLoading = true): Promise<void> {
+    const currentTenantId = this.tenantId();
+    if (!currentTenantId) {
+      this.orders.set([]);
+      return;
+    }
+
+    if (manageLoading) {
+      this.loading.set(true);
+      this.errorMsg.set(null);
+    }
+
+    try {
       const currentFilter = this.statusFilter();
-      const rows = await this.ordersService.getOrders(
-        currentFilter === 'todos' ? undefined : currentFilter
-      );
+      const rows = await this.ordersService.getOrders({
+        status: currentFilter === 'todos' ? undefined : currentFilter,
+        tenantId: currentTenantId
+      });
       this.orders.set(rows);
     } catch (err: any) {
       this.errorMsg.set(err?.message ?? 'Error al cargar pedidos');
     } finally {
-      this.loading.set(false);
+      if (manageLoading) {
+        this.loading.set(false);
+      }
     }
   }
 
@@ -99,6 +135,7 @@ export class AdminComponent implements OnInit {
   }
 
   async logout(): Promise<void> {
+    this.tenantId.set(null);
     await this.supabase.signOut();
     await this.router.navigate(['/admin/login']);
   }

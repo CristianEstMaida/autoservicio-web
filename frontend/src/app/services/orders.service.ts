@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 
+export const DEFAULT_TENANT_SLUG = 'punto-cafe';
+
 export type OrderStatus = 'pendiente' | 'listo' | 'retirado' | 'cancelado';
 
 export interface CreateOrderItem {
@@ -17,13 +19,16 @@ export interface CreateOrderResponse {
 export interface OrderItemDetail {
   id: string;
   product_id: string;
+  product_name?: string;
   quantity: number;
   unit_price: number;
+  subtotal?: number;
   products: { name: string } | null;
 }
 
 export interface AdminOrder {
   id: string;
+  tenant_id?: string;
   ticket_code: string;
   customer_name: string;
   customer_phone: string;
@@ -42,13 +47,15 @@ export class OrdersService {
     customerName: string,
     customerPhone: string,
     paymentMethod: 'en_local' | 'transferencia' | 'mercadopago',
-    items: CreateOrderItem[]
+    items: CreateOrderItem[],
+    tenantSlug: string = DEFAULT_TENANT_SLUG
   ): Promise<CreateOrderResponse> {
     const { data, error } = await this.supabase.client.rpc('create_order', {
-      p_customer_name: customerName,
-      p_customer_phone: customerPhone,
+      p_customer_name: customerName.trim(),
+      p_customer_phone: customerPhone.trim(),
       p_payment_method: paymentMethod,
-      p_items: items
+      p_items: items,
+      p_tenant_slug: tenantSlug
     });
 
     if (error) {
@@ -59,11 +66,15 @@ export class OrdersService {
     return row as CreateOrderResponse;
   }
 
-  async getOrders(status?: OrderStatus): Promise<AdminOrder[]> {
+  async getOrders(options?: {
+    status?: OrderStatus;
+    tenantId?: string;
+  }): Promise<AdminOrder[]> {
     let query = this.supabase.client
       .from('orders')
       .select(`
         id,
+        tenant_id,
         ticket_code,
         customer_name,
         customer_phone,
@@ -74,15 +85,21 @@ export class OrdersService {
         order_items (
           id,
           product_id,
+          product_name,
           quantity,
           unit_price,
+          subtotal,
           products ( name )
         )
       `)
       .order('created_at', { ascending: false });
 
-    if (status) {
-      query = query.eq('status', status);
+    if (options?.tenantId) {
+      query = query.eq('tenant_id', options.tenantId);
+    }
+
+    if (options?.status) {
+      query = query.eq('status', options.status);
     }
 
     const { data, error } = await query;
