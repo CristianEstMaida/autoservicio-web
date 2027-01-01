@@ -1,146 +1,63 @@
-# Análisis y Diseño Técnico: Punto Café (Arquitectura Multi-Tenant Lista para Producción)
+## 2. `ARCHITECTURE.md`
 
-**Versión:** 2.0 (Corregida y alineada a PostgreSQL/Supabase + Angular)  
-**Alcance:** Evolución del MVP de catálogo, cesta, reserva con código `#A-XXXX` y comprobante por WhatsApp hacia un sistema con integridad transaccional, RLS real, auditoría idempotente, panel `/admin`, importación `.xlsx` en dos pasos y reportes.
+```markdown
+# Análisis y Diseño Técnico — Punto Café
 
----
+- **Versión:** 2.1 (alineada al esquema real de PostgreSQL/Supabase + Angular)
+- **Alcance:** catálogo multi-tenant, reserva con código `#A-XXXX`, comprobante por WhatsApp y panel `/admin` con control atómico de stock.
 
-## 1. Principios de Diseño (Qué cambia respecto al borrador anterior)
+## 1. Principios de diseño
 
-* **Multi-tenant desde el día 0 (`tenant_id`):** Evita reescribir FKs, índices y políticas RLS cuando se sume otro comercio o rubro.
-* **Escrituras críticas solo vía RPC / Edge Functions (`SECURITY DEFINER`):** El cliente Angular nunca ejecuta `SELECT ... FOR UPDATE`, ni calcula el total final, ni inserta directamente en `reservas` / `reserva_items` / `movimientos_stock`.
-* **Snapshots calculados en SQL:** `nombre_snapshot` y `precio_unitario_snapshot` se leen de `productos` dentro de la misma transacción.
-* **Idempotencia en reversas y vencimientos:** Evita duplicar reintegros de stock ante reintentos de red o ejecuciones solapadas del cron.
-* **Autorización en base de datos:** Los roles de administración se validan contra `profiles` / `user_roles` (`auth.uid()`), nunca confiando solo en `user_metadata` editable desde el cliente.
+- **Multi-tenant desde el día 0 (`tenant_id`):** evita reescribir FKs, índices y políticas RLS al sumar locales.
+- **Mutaciones críticas por RPC (`SECURITY DEFINER`):** reservas, cancelaciones con reintegro y ajustes de stock pasan por funciones en Postgres; el cliente no ejecuta `SELECT ... FOR UPDATE` ni calcula totales finales.
+- **Snapshots en SQL:** nombres y precios unitarios de los ítems se fijan en la transacción de compra.
+- **Idempotencia:** reintentos de red o cancelaciones repetidas no deben duplicar devoluciones de stock.
+- **Autorización en BD:** los permisos de administración se validan contra `tenant_members` usando `auth.uid()`.
 
----
+## 2. Modelo de datos (esquema vigente)
 
-## 2. Modelo de Datos (PostgreSQL / Supabase)
+- **`tenants`:** `id`, `slug` (unique), `nombre`, `direccion`, `horario_retiro`, `activo`, `created_at`.
+- **`tenant_members`:** `(tenant_id, user_id)` PK, `role` (`owner`, `admin`, `staff`), `created_at`.
+- **`categories`:** `id`, `tenant_id`, `name`, `sort_order`, `is_active`.
+- **`products`:** `id`, `tenant_id`, `sku`, `category_id`, `name`, `description`, `price`, `stock`, `min_stock`, `image_url`, `is_active`.
+- **`product_alternatives`:** `(tenant_id, product_id, alternativa_id)` / `priority`, con `product_id <> alternative_id`.
+- **`orders` y `order_items`:** cabecera de reserva/ticket (`ticket_code`, `status`, `total`, `created_at`) y detalle con snapshot de precio/nombre.
+- **`stock_movements`:** auditoría con `tenant_id`, `product_id`, `movement_type` (`RESERVA`, `VENTA_CAJA`, `AJUSTE`, `DEVOLUCION`), `delta` (`<> 0`), `resulting_stock` (`>= 0`), `reference_id`, `origin` (`CLIENTE`, `ADMIN`, `SISTEMA`).
 
-### `tenants`
-| Campo | Tipo | Restricciones / Notas |
-| :--- | :--- | :--- |
-| `id` | `UUID` | PK, default `gen_random_uuid()` |
-| `slug` | `TEXT` | Unique, ej. `punto-cafe` |
-| `nombre` | `TEXT` | Not Null |
-| `direccion` | `TEXT` | Nullable |
-| `horario_retiro` | `TEXT` | Nullable, ej. `hoy de 17:00 a 20:30` |
-| `activo` | `BOOLEAN` | Default `true` |
-| `created_at` | `TIMESTAMPTZ` | Default `now()` |
+## 3. Reglas de negocio: baja lógica vs. sin stock
 
-### `profiles` y `user_roles`
-* **`profiles`:** `id` (`UUID`, PK -> `auth.users.id`), `nombre`, `created_at`.
-* **`user_roles`:** `tenant_id` (`UUID`, FK -> `tenants.id`), `user_id` (`UUID`, FK -> `auth.users.id`), `rol` (`TEXT`, ej. `ADMIN`, `OPERADOR`), PK compuesta `(tenant_id, user_id)`.
+| Estado en BD | Catálogo cliente | Interacción / alternativas |
+| --- | --- | --- |
+| `is_active = false` | Oculto en el catálogo público; visible en `/admin` si se consulta con `includeInactive: true` | No se vende; conserva historial. Pausar/reactivar **no** debe modificar `stock`. |
+| `is_active = true` y `stock > 0` | Visible con stock disponible (o alerta si `stock <= min_stock`) | Permite agregar al carrito hasta `stock`. |
+| `is_active = true` y `stock = 0` | Visible como agotado | Botón de compra deshabilitado; en Fase 4 muestra reemplazos activos con `stock > 0`. |
 
-### `categorias`
-* `id` (`UUID`, PK), `tenant_id` (`UUID`, FK -> `tenants.id`), `nombre` (`TEXT`), `orden` (`INTEGER`, default `0`), `activa` (`BOOLEAN`, default `true`).
-* **Restricción sugerida:** `UNIQUE (tenant_id, nombre)`.
+## 4. Seguridad (RLS) y RPCs clave
 
-### `productos`
-| Campo | Tipo | Restricciones / Notas |
-| :--- | :--- | :--- |
-| `id` | `UUID` | PK, default `gen_random_uuid()` |
-| `tenant_id` | `UUID` | FK -> `tenants.id`, Not Null |
-| `sku` | `TEXT` | Not Null; `UNIQUE (tenant_id, sku)` |
-| `nombre` | `TEXT` | Not Null |
-| `descripcion` | `TEXT` | Nullable |
-| `categoria_id` | `UUID` | FK -> `categorias.id` |
-| `precio_actual` | `NUMERIC(12,2)` | Not Null, `>= 0` |
-| `stock_disponible` | `INTEGER` | Not Null, `>= 0` |
-| `stock_minimo` | `INTEGER` | Not Null, default `0` |
-| `activo` | `BOOLEAN` | Not Null, default `true` (baja lógica) |
-| `imagen_url` | `TEXT` | Nullable |
-| `updated_at` | `TIMESTAMPTZ` | Default `now()` |
+- **Lectura pública:** restringida a `tenants` activos, `categories` activas, `products` activos (y excepciones de lectura para admins del tenant en `/admin`).
+- **Escritura directa restringida:** tablas de pedidos y movimientos protegidas por RLS y mutaciones vía RPC.
+- **RPCs principales:**
+  - `create_order`: valida tenant, bloquea productos en orden, descuenta `stock`, crea `orders`/`order_items` y registra `RESERVA`.
+  - `cancel_order_and_restore_stock`: idempotente sobre pedidos no retirados; devuelve `stock` y registra `DEVOLUCION` con `origin = 'ADMIN'`.
+  - `adjust_product_stock`: ajuste manual (`+`/`-`) validando `delta <> 0`, `resulting_stock >= 0` y registrando `AJUSTE` con `origin = 'ADMIN'`.
 
-### `producto_alternativas`
-* `tenant_id` (`UUID`, FK -> `tenants.id`)
-* `producto_id` (`UUID`, FK -> `productos.id`)
-* `alternativa_id` (`UUID`, FK -> `productos.id`)
-* `prioridad` (`INTEGER`, default `1`)
-* **Restricciones:** PK `(tenant_id, producto_id, alternativa_id)`, `CHECK (producto_id <> alternativa_id)`.
+## 5. Frontend Angular (alineación de contrato)
 
-### `reservas` y `reserva_items`
-* **`reservas`:** `id` (`UUID`, PK), `tenant_id` (`UUID`, FK), `codigo_retiro` (`TEXT`, `UNIQUE (tenant_id, codigo_retiro)`), `cliente_nombre` (`TEXT`), `cliente_whatsapp` (`TEXT`), `estado` (`PENDIENTE`, `ENTREGADA`, `CANCELADA`, `VENCIDA`), `total` (`NUMERIC(12,2)`), `created_at` (`TIMESTAMPTZ`), `expira_en` (`TIMESTAMPTZ`, default `now() + interval '24 hours'`).
-* **`reserva_items`:** `id` (`UUID`, PK), `tenant_id` (`UUID`, FK), `reserva_id` (`UUID`, FK -> `reservas.id`), `producto_id` (`UUID`, FK -> `productos.id`, sin `ON DELETE CASCADE`), `nombre_snapshot` (`TEXT`), `precio_unitario_snapshot` (`NUMERIC(12,2)`), `cantidad` (`INTEGER`, `> 0`).
+- **Filtro de catálogo vs. admin:** `CatalogService.getProducts()` filtra `is_active = true` por defecto; `AdminComponent` solicita `includeInactive: true` para poder reactivar productos pausados.
+- **Imágenes:** URL directa o storage con fallback visual (`brokenImages` / iniciales); sin sumar Cloudinary hasta que lo justifique el producto.
+- **Alternativas:** consumir `getAvailableAlternatives()` solo para ítems agotados (`stock === 0`) y, si no hay vínculos explícitos, caer en productos activos de la misma categoría con stock.
 
-### `movimientos_stock` (Auditoría)
-* `id` (`UUID`, PK), `tenant_id` (`UUID`, FK), `producto_id` (`UUID`, FK -> `productos.id`).
-* `tipo`: `RESERVA`, `VENTA_CAJA`, `CANCELACION`, `VENCIMIENTO`, `AJUSTE_MANUAL`, `IMPORTACION_EXCEL`.
-* `delta` (`INTEGER`, distinto de `0`), `stock_resultante` (`INTEGER`, `>= 0`), `referencia_id` (`UUID`, nullable), `usuario_id` (`UUID`, nullable) o identificador de sistema en columna `origen` (`'CLIENTE' | 'ADMIN' | 'SISTEMA'`).
-* **Idempotencia:** Índice único parcial en `(tenant_id, referencia_id, tipo)` donde `referencia_id IS NOT NULL AND tipo IN ('CANCELACION', 'VENCIMIENTO')`.
+## 6. Plan por fases (realista)
 
----
+1. **Fase 1 — Base MVP:** catálogo, carrito, checkout con código de retiro y `create_order`.
+2. **Fase 2 / 2b — Multi-tenant y alternativas:** `tenant_id`, `product_alternatives`, RLS base y consulta de reemplazos.
+3. **Fase 3 — Operación `/admin`:** auth + `tenant_members`, estados de pedidos, `cancel_order_and_restore_stock`, `adjust_product_stock` y pausa/reactivación sin perder stock.
+4. **Fase 4 — Demo comercial (alcance acotado):** bloque de alternativas en cards sin stock, edición básica de producto (datos + URL de imagen) y vista simple de historial de `stock_movements`.
 
-## 3. Reglas de Negocio: Baja Lógica vs. Sin Stock
+## 7. Extras pagos / escala futura (fuera de fases)
 
-| Estado en BD | Catálogo cliente | Interacción y alternativas |
-| :--- | :--- | :--- |
-| `activo = false` | Oculto en listado y búsqueda; URL directa devuelve estado controlado de no disponible | Sin compra. Conservado para integridad histórica de `reserva_items` y auditoría |
-| `activo = true` y `stock_disponible > 0` | Visible con badge *Disponible* (o *Quedan N* si `<= stock_minimo`) | Permite sumar hasta `stock_disponible` |
-| `activo = true` y `stock_disponible = 0` | Visible con badge *Sin stock* | Botón `+` deshabilitado. Consulta `producto_alternativas` filtrando `activo = true AND stock_disponible > 0` |
-
----
-
-## 4. Seguridad (RLS) y Flujo Atómico de Concurrencia
-
-### Políticas RLS
-* **Lectura pública (`anon` / `authenticated`):** `SELECT` restringido a `tenants` (`activo = true`), `categorias` (`activa = true`), `productos` (`activo = true`) y `producto_alternativas`.
-* **Escritura pública directa:** Denegada en `reservas`, `reserva_items` y `movimientos_stock`.
-* **Panel `/admin`:** Lectura y mutaciones restringidas a usuarios autenticados presentes en `user_roles` para el `tenant_id` correspondiente.
-
-### RPC `crear_reserva(p_tenant_slug, p_cliente_nombre, p_cliente_whatsapp, p_items)`
-1. Resuelve `tenant_id` activo y normaliza/agrupa `p_items` por `producto_id` (evita duplicados en el payload).
-2. Bloquea filas de productos con `SELECT ... FOR UPDATE ORDER BY id` (previene deadlocks).
-3. Valida `activo = true` y `stock_disponible >= cantidad`; si falla, lanza excepción controlada y hace `ROLLBACK`.
-4. Genera `codigo_retiro` (`#A-XXXX` o correlativo formateado) con reintento ante colisión (`23505`).
-5. Calcula subtotal y total desde `productos.precio_actual`, inserta `reservas` y `reserva_items`, descuenta `stock_disponible` y registra `movimientos_stock` (`RESERVA`).
-
-### Transiciones de estado (`marcar_reserva_entregada`, `cancelar_reserva`)
-* **`CANCELADA`:** solo válida desde `PENDIENTE` (o `PENDIENTE` no expirada según regla de negocio); reintegra `stock_disponible` y registra `CANCELACION` de forma idempotente.
-
----
-
-## 5. Vencimiento con Doble Capa (Sin Cron Frágil)
-
-* **Job programado (`pg_cron` o Edge Function cada 15 min):** Ejecuta `expirar_reservas_vencidas()`, actualizando en lote `PENDIENTE` con `expira_en < now()` a `VENCIDA`, devolviendo stock y registrando `VENCIMIENTO`.
-* **Respaldo en lectura/operación:** Si el panel abre o intenta operar una reserva `PENDIENTE` con `expira_en < now()`, la función de transición aplica el vencimiento antes de continuar (respaldado por el índice único parcial para no duplicar deltas).
-
----
-
-## 6. Catálogo Angular Alineado al Contrato
-
-* **Fuente única de tipos:** Centralizar `Product`, `Category`, `StoreSettings` y `CartItem` en un único módulo de modelos (sin propiedades huérfanas en templates como `unit_label` o `pickup_window` salvo que existan en el contrato).
-* **Estados visuales:** Mantener `brokenImages` + `getInitials()` para fallbacks de imagen; renderizar bloque de alternativas únicamente cuando `product.activo && product.stock_disponible === 0` y existan reemplazos activos con stock.
-* **Checkout:** Enviar `p_items` (`product_id`, `cantidad`) a `crear_reserva` y mostrar el `codigo_retiro` devuelto por la BD para armar el mensaje de WhatsApp.
-
----
-
-## 7. Importación Masiva `.xlsx` en Dos Pasos y Reportes
-
-### Importador `.xlsx`
-* **Cliente (SheetJS `xlsx`):** Lee la plantilla (`sku`, `nombre`, `categoria`, `precio_actual`, `stock_disponible`, `activo`), normaliza separadores decimales y detecta SKUs duplicados dentro del mismo archivo.
-* **Dry-run:** Muestra resumen de `CREATE`, `UPDATE`, `DUPLICADO_ARCHIVO` y `ERROR` antes de confirmar.
-* **Confirmación:** Envía el lote validado a una RPC/Edge Function transaccional que resuelve `categoria_id`, hace upsert por `(tenant_id, sku)` y registra `IMPORTACION_EXCEL` en `movimientos_stock`.
-
-### Reportes y PDF
-* **Métricas históricas:** Calcular totales y unidades vendidas mediante vistas/RPC SQL sobre `reserva_items` (nunca sumando arrays parciales en el navegador).
-* **Exportación:** `jsPDF` + `jspdf-autotable` para descargas operativas rápidas del admin; para auditoría formal, generar el reporte en servidor con marca de tiempo, rango de fechas y checksum/hash.
-
----
-
-## 8. Escalabilidad Multi-Rubro
-
-El núcleo (`tenants`, `categorias`, `productos`, `reservas`, `movimientos_stock`) se mantiene intacto; los rubros extienden configuración o tablas satélite:
-* **Autoservicio / Cafetería:** Retiro en local + ticket WhatsApp.
-* **Mesa (QR):** `mesa_numero` en `reservas` + estados de cocina.
-* **Eventos / Boletería:** Cupos en `stock_disponible` + `codigo_retiro` como pase.
-* **Candy Bar:** Combos con descuento atómico previo a función.
-
----
-
-## 9. Plan de Implementación por Fases
-
-* **Fase 2 (Base transaccional):** Migración SQL con `tenant_id`, `activo`, `stock_disponible`, `producto_alternativas`, RLS y RPC `crear_reserva`.
-* **Fase 2b (Catálogo):** Vista de *Sin stock* + alternativas en Angular y checkout conectado a la RPC.
-* **Fase 3 (Operación):** `/admin` con auth + `user_roles`, switches de baja lógica, `cancelar_reserva` con reintegro y `expirar_reservas_vencidas()`.
-* **Fase 4 (Escala):** Importador `.xlsx` con dry-run + reportes respaldados por vistas SQL y export PDF.
+- Checkout online con webhooks y conciliación (Mercado Pago / transferencias verificadas).
+- Notificaciones automáticas (WhatsApp Business API, email, push) con colas y reintentos.
+- Multi-sucursal real (stock por sede, horarios independientes, reportes separados).
+- Vencimiento automático en doble capa (`pg_cron` / Edge Function + respaldo en lectura).
+- Importador masivo `.xlsx` en dos pasos (dry-run + upsert transaccional) y reportes PDF auditables con hash/checksum.
