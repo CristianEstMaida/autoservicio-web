@@ -143,7 +143,8 @@ export class AdminComponent implements OnInit {
     try {
       const rows = await this.catalogService.getProducts({
         tenantId: currentTenantId,
-        includeOutOfStock: true
+        includeOutOfStock: true,
+        includeInactive: true
       });
       this.products.set(rows);
     } catch (err: any) {

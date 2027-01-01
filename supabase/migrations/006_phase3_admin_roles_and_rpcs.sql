@@ -23,6 +23,23 @@ as $$
   );
 $$;
 
+-- Asegurar compatibilidad de movement_type con operaciones de Fase 3
+alter table public.stock_movements
+  drop constraint if exists stock_movements_movement_type_check;
+
+alter table public.stock_movements
+  add constraint stock_movements_movement_type_check
+  check (
+    movement_type = any (
+      array[
+        'RESERVA'::text,
+        'VENTA_CAJA'::text,
+        'AJUSTE'::text,
+        'DEVOLUCION'::text
+      ]
+    )
+  );
+
 -- 2. RPC atómica para cancelar pedido y devolver stock una sola vez
 create or replace function public.cancel_order_and_restore_stock(p_order_id uuid)
 returns void
@@ -33,6 +50,7 @@ as $$
 declare
   v_order record;
   v_item record;
+  v_new_stock integer;
 begin
   select id, tenant_id, status
     into v_order
@@ -63,14 +81,26 @@ begin
   loop
     update public.products
       set stock = stock + v_item.quantity
-    where id = v_item.product_id;
+    where id = v_item.product_id
+    returning stock into v_new_stock;
 
     insert into public.stock_movements (
-      tenant_id, product_id, delta, reason, ref_order_id, created_by
+      tenant_id,
+      product_id,
+      movement_type,
+      delta,
+      resulting_stock,
+      reference_id,
+      origin
     )
     values (
-      v_order.tenant_id, v_item.product_id, v_item.quantity,
-      'order_cancel', p_order_id, auth.uid()
+      v_order.tenant_id,
+      v_item.product_id,
+      'DEVOLUCION',
+      v_item.quantity,
+      v_new_stock,
+      p_order_id,
+      'ADMIN'
     );
   end loop;
 
@@ -95,7 +125,7 @@ declare
   v_prod record;
   v_new_stock integer;
 begin
-  if p_delta = 0 then
+  if p_delta is null or p_delta = 0 then
     raise exception 'El ajuste no puede ser 0';
   end if;
 
@@ -123,10 +153,22 @@ begin
   where id = p_product_id;
 
   insert into public.stock_movements (
-    tenant_id, product_id, delta, reason, created_by
+    tenant_id,
+    product_id,
+    movement_type,
+    delta,
+    resulting_stock,
+    reference_id,
+    origin
   )
   values (
-    v_prod.tenant_id, p_product_id, p_delta, p_reason, auth.uid()
+    v_prod.tenant_id,
+    p_product_id,
+    'AJUSTE',
+    p_delta,
+    v_new_stock,
+    null,
+    'ADMIN'
   );
 
   return v_new_stock;

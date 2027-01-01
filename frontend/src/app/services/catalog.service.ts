@@ -117,14 +117,18 @@ export class CatalogService {
     tenantId?: string;
     categoryId?: string;
     includeOutOfStock?: boolean;
+    includeInactive?: boolean;
   }): Promise<Product[]> {
     let query = this.supabase.client
       .from('products')
       .select(
         'id, tenant_id, sku, category_id, name, description, price, stock, min_stock, image_url, is_active'
       )
-      .eq('is_active', true)
       .order('name', { ascending: true });
+
+    if (!options?.includeInactive) {
+      query = query.eq('is_active', true);
+    }
 
     if (options?.tenantId) {
       query = query.eq('tenant_id', options.tenantId);
