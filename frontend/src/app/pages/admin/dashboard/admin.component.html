@@ -2,7 +2,7 @@
   <header class="admin-header">
     <div>
       <h1>Operación del local</h1>
-      <p>Control de tickets, retiro en local y estados en tiempo real.</p>
+      <p>Control de tickets, retiro en local, stock y estados en tiempo real.</p>
     </div>
 
     <div class="admin-header-actions">
@@ -10,7 +10,7 @@
       <button
         type="button"
         class="btn-secondary"
-        (click)="loadOrders()"
+        (click)="activeTab() === 'orders' ? loadOrders() : loadProducts()"
         [disabled]="loading()"
       >
         Actualizar
@@ -21,141 +21,246 @@
     </div>
   </header>
 
-  <div class="kpi-grid">
-    <article class="kpi-card">
-      <span>Pendientes</span>
-      <strong>{{ pendingCount() }}</strong>
-    </article>
-    <article class="kpi-card">
-      <span>Listos</span>
-      <strong>{{ readyCount() }}</strong>
-    </article>
-    <article class="kpi-card">
-      <span>Retirados</span>
-      <strong>{{ completedCount() }}</strong>
-    </article>
-  </div>
+  <nav class="admin-tabs" aria-label="Secciones de administración">
+    <button
+      type="button"
+      [class.active]="activeTab() === 'orders'"
+      (click)="activeTab.set('orders')"
+    >
+      Pedidos ({{ orders().length }})
+    </button>
+    <button
+      type="button"
+      [class.active]="activeTab() === 'stock'"
+      (click)="activeTab.set('stock'); loadProducts()"
+    >
+      Stock ({{ products().length }})
+    </button>
+  </nav>
 
-  <div class="toolbar">
-    <nav class="filter-pills" aria-label="Filtrar por estado">
-      <button
-        type="button"
-        *ngFor="let f of filters"
-        [class.active]="statusFilter() === f.value"
-        (click)="setFilter(f.value)"
-      >
-        {{ f.label }}
-      </button>
-    </nav>
-
-    <input
-      type="search"
-      class="search-input"
-      [ngModel]="searchTerm()"
-      (ngModelChange)="searchTerm.set($event)"
-      placeholder="Buscar por ticket o cliente..."
-    />
-  </div>
-
-  <p class="empty-state" *ngIf="loading()">Cargando pedidos...</p>
   <p class="error" *ngIf="errorMsg()">{{ errorMsg() }}</p>
 
-  <div class="empty-card" *ngIf="!loading() && !errorMsg() && filteredOrders().length === 0">
-    <p>No hay pedidos para este filtro.</p>
-    <div class="empty-actions">
-      <button type="button" class="btn-secondary" (click)="loadOrders()">
-        Actualizar
-      </button>
-      <button
-        type="button"
-        class="btn-ghost"
-        *ngIf="statusFilter() !== 'todos' || searchTerm()"
-        (click)="searchTerm.set(''); setFilter('todos')"
-      >
-        Ver todos
-      </button>
+  <!-- SECCIÓN PEDIDOS -->
+  <ng-container *ngIf="activeTab() === 'orders'">
+    <div class="kpi-grid">
+      <article class="kpi-card">
+        <span>Pendientes</span>
+        <strong>{{ pendingCount() }}</strong>
+      </article>
+      <article class="kpi-card">
+        <span>Listos</span>
+        <strong>{{ readyCount() }}</strong>
+      </article>
+      <article class="kpi-card">
+        <span>Retirados</span>
+        <strong>{{ completedCount() }}</strong>
+      </article>
     </div>
-  </div>
 
-  <div class="table-wrap" *ngIf="!loading() && !errorMsg() && filteredOrders().length > 0">
-    <table class="orders-table">
-      <thead>
-        <tr>
-          <th>Ticket</th>
-          <th>Cliente</th>
-          <th>Detalle</th>
-          <th>Pago</th>
-          <th>Total</th>
-          <th>Estado</th>
-          <th>Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let order of filteredOrders()">
-          <td>
-            <strong class="code-pill">{{ order.ticket_code }}</strong>
-            <small class="order-date">{{ order.created_at | date:'short' }}</small>
-          </td>
-          <td>
-            <div class="customer-cell">
-              <strong>{{ order.customer_name }}</strong>
-              <span *ngIf="order.customer_phone">{{ order.customer_phone }}</span>
-            </div>
-          </td>
-          <td>
-            <ul class="order-items">
-              <li *ngFor="let item of order.order_items">
-                {{ item.quantity }}x {{ item.products?.name || item.product_id }}
-              </li>
-            </ul>
-          </td>
-          <td>{{ order.payment_method }}</td>
-          <td class="num">${{ order.total | number:'1.0-0' }}</td>
-          <td>
-            <span
-              class="status-badge"
-              [attr.data-status]="order.status"
-              [class.status-badge--pending]="order.status === 'pendiente'"
-              [class.status-badge--ready]="order.status === 'listo'"
-              [class.status-badge--done]="order.status === 'retirado'"
-              [class.status-badge--cancelado]="order.status === 'cancelado'"
-            >
-              {{ order.status }}
-            </span>
-          </td>
-          <td class="row-actions">
-            <button
-              type="button"
-              class="btn-accent-sm"
-              *ngIf="order.status === 'pendiente'"
-              [disabled]="updatingId() === order.id"
-              (click)="changeStatus(order.id, 'listo')"
-            >
-              Marcar listo
-            </button>
+    <div class="toolbar">
+      <nav class="filter-pills" aria-label="Filtrar por estado">
+        <button
+          type="button"
+          *ngFor="let f of filters"
+          [class.active]="statusFilter() === f.value"
+          (click)="setFilter(f.value)"
+        >
+          {{ f.label }}
+        </button>
+      </nav>
 
-            <button
-              type="button"
-              class="btn-secondary-sm"
-              *ngIf="order.status === 'pendiente' || order.status === 'listo'"
-              [disabled]="updatingId() === order.id"
-              (click)="changeStatus(order.id, 'retirado')"
-            >
-              Marcar retirado
-            </button>
+      <input
+        type="search"
+        class="search-input"
+        [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event)"
+        placeholder="Buscar por ticket o cliente..."
+      />
+    </div>
 
-            <button
-              type="button"
-              class="btn-danger-sm"
-              *ngIf="order.status === 'pendiente' || order.status === 'listo'"
-              [disabled]="updatingId() === order.id"
-              (click)="changeStatus(order.id, 'cancelado')"
-            >
-              Cancelar
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+    <p class="empty-state" *ngIf="loading()">Cargando pedidos...</p>
+
+    <div class="empty-card" *ngIf="!loading() && !errorMsg() && filteredOrders().length === 0">
+      <p>No hay pedidos para este filtro.</p>
+      <div class="empty-actions">
+        <button type="button" class="btn-secondary" (click)="loadOrders()">
+          Actualizar
+        </button>
+        <button
+          type="button"
+          class="btn-ghost"
+          *ngIf="statusFilter() !== 'todos' || searchTerm()"
+          (click)="searchTerm.set(''); setFilter('todos')"
+        >
+          Ver todos
+        </button>
+      </div>
+    </div>
+
+    <div class="table-wrap" *ngIf="!loading() && !errorMsg() && filteredOrders().length > 0">
+      <table class="orders-table">
+        <thead>
+          <tr>
+            <th>Ticket</th>
+            <th>Cliente</th>
+            <th>Detalle</th>
+            <th>Pago</th>
+            <th>Total</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let order of filteredOrders()">
+            <td>
+              <strong class="code-pill">{{ order.ticket_code }}</strong>
+              <small class="order-date">{{ order.created_at | date:'short' }}</small>
+            </td>
+            <td>
+              <div class="customer-cell">
+                <strong>{{ order.customer_name }}</strong>
+                <span *ngIf="order.customer_phone">{{ order.customer_phone }}</span>
+              </div>
+            </td>
+            <td>
+              <ul class="order-items">
+                <li *ngFor="let item of order.order_items">
+                  {{ item.quantity }}x {{ item.products?.name || item.product_id }}
+                </li>
+              </ul>
+            </td>
+            <td>{{ order.payment_method }}</td>
+            <td class="num">${{ order.total | number:'1.0-0' }}</td>
+            <td>
+              <span
+                class="status-badge"
+                [attr.data-status]="order.status"
+                [class.status-badge--pending]="order.status === 'pendiente'"
+                [class.status-badge--ready]="order.status === 'listo'"
+                [class.status-badge--done]="order.status === 'retirado'"
+                [class.status-badge--cancelado]="order.status === 'cancelado'"
+              >
+                {{ order.status }}
+              </span>
+            </td>
+            <td class="row-actions">
+              <button
+                type="button"
+                class="btn-accent-sm"
+                *ngIf="order.status === 'pendiente'"
+                [disabled]="updatingId() === order.id"
+                (click)="changeStatus(order.id, 'listo')"
+              >
+                Marcar listo
+              </button>
+
+              <button
+                type="button"
+                class="btn-secondary-sm"
+                *ngIf="order.status === 'pendiente' || order.status === 'listo'"
+                [disabled]="updatingId() === order.id"
+                (click)="changeStatus(order.id, 'retirado')"
+              >
+                Marcar retirado
+              </button>
+
+              <button
+                type="button"
+                class="btn-danger-sm"
+                *ngIf="order.status === 'pendiente' || order.status === 'listo'"
+                [disabled]="updatingId() === order.id"
+                (click)="changeStatus(order.id, 'cancelado')"
+              >
+                Cancelar
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+
+  <!-- SECCIÓN STOCK / BAJA LÓGICA -->
+  <section *ngIf="activeTab() === 'stock'" class="admin-stock-section">
+    <p class="empty-state" *ngIf="products().length === 0 && !errorMsg()">
+      No hay productos cargados para este local.
+    </p>
+
+    <div class="table-wrap" *ngIf="products().length > 0">
+      <table class="orders-table">
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>SKU</th>
+            <th>Stock</th>
+            <th>Estado</th>
+            <th>Ajuste</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of products()">
+            <td><strong>{{ p.name }}</strong></td>
+            <td><span class="code-pill">{{ p.sku }}</span></td>
+            <td class="num"><strong>{{ p.stock }}</strong></td>
+            <td>
+              <span
+                class="status-badge"
+                [class.status-badge--done]="p.is_active && p.stock > 0"
+                [class.status-badge--pending]="p.is_active && p.stock === 0"
+                [class.status-badge--cancelado]="!p.is_active"
+              >
+                {{ !p.is_active ? 'Inactivo' : (p.stock === 0 ? 'Sin stock' : 'Activo') }}
+              </span>
+            </td>
+            <td>
+              <div class="stock-actions">
+                <button
+                  type="button"
+                  class="btn-secondary-sm"
+                  [disabled]="stockUpdatingId() === p.id || p.stock === 0"
+                  (click)="applyStockAdjustment(p, -1)"
+                >
+                  −1
+                </button>
+                <button
+                  type="button"
+                  class="btn-secondary-sm"
+                  [disabled]="stockUpdatingId() === p.id"
+                  (click)="applyStockAdjustment(p, 1)"
+                >
+                  +1
+                </button>
+                <input
+                  type="number"
+                  class="stock-delta-input"
+                  placeholder="+/-"
+                  [value]="getStockDelta(p.id) || ''"
+                  (input)="setStockDelta(p.id, $any($event.target).value)"
+                />
+                <button
+                  type="button"
+                  class="btn-accent-sm"
+                  [disabled]="stockUpdatingId() === p.id || getStockDelta(p.id) === 0"
+                  (click)="applyStockAdjustment(p)"
+                >
+                  Aplicar
+                </button>
+              </div>
+            </td>
+            <td class="row-actions">
+              <button
+                type="button"
+                class="btn-ghost"
+                [disabled]="stockUpdatingId() === p.id"
+                (click)="toggleProductActive(p)"
+              >
+                {{ p.is_active ? 'Dar de baja' : 'Reactivar' }}
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </section>

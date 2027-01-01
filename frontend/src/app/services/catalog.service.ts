@@ -219,4 +219,36 @@ export class CatalogService {
     if (error) throw new Error(error.message);
     return data as CreateOrderResult;
   }
+
+  async adjustProductStock(
+    productId: string,
+    delta: number,
+    reason: string = 'manual_adjustment'
+  ): Promise<number> {
+    const { data, error } = await this.supabase.client.rpc(
+      'adjust_product_stock',
+      {
+        p_product_id: productId,
+        p_delta: delta,
+        p_reason: reason
+      }
+    );
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return Number(data);
+  }
+
+  async setProductActive(productId: string, isActive: boolean): Promise<void> {
+    const { error } = await this.supabase.client
+      .from('products')
+      .update({ is_active: isActive })
+      .eq('id', productId);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
 }

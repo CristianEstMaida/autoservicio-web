@@ -111,6 +111,18 @@ export class OrdersService {
   }
 
   async updateOrderStatus(orderId: string, status: OrderStatus): Promise<void> {
+    if (status === 'cancelado') {
+      const { error } = await this.supabase.client.rpc(
+        'cancel_order_and_restore_stock',
+        { p_order_id: orderId }
+      );
+
+      if (error) {
+        throw new Error(error.message);
+      }
+      return;
+    }
+
     const { error } = await this.supabase.client
       .from('orders')
       .update({ status })
